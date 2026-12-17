@@ -3,9 +3,12 @@ import { PDFDocument } from "pdf-lib";
 import { embedFonts, type Assets, type Fonts, type Letter } from "./letter.ts";
 import { ROLES, sameRole, type Role } from "./roles.ts";
 
+// These two values are public by design: every visitor's browser receives them, and the
+// database rules in supabase/schema.sql protect the data. Keeping them here means a host
+// such as Vercel builds with no setup. Environment variables still take precedence.
 export const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+  process.env.NEXT_PUBLIC_SUPABASE_URL || "https://ntqthckohctfxyqwtkbu.supabase.co",
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_QBGuhlLEARRY2T0hryP2Tw_jWUMAIv3",
 );
 
 export type SavedLetter = Letter & { id: string; created_at: string };
