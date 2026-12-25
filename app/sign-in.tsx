@@ -4,6 +4,10 @@ import { message, supabase } from "../lib/client.ts";
 
 export const Brand = () => <span className="brand">Intello<b>Byte</b></span>;
 
+// Supabase signs people in by email, so the ID "intellobyte" is stored there as intellobyte@intellobyte.invalid.
+// ".invalid" can never be a real address. A full email also works, so the owner is never locked out.
+const toEmail = (id: string) => (id.includes("@") ? id : `${id.toLowerCase()}@intellobyte.invalid`);
+
 export default function SignIn({ recovering, done }: { recovering: boolean; done: () => void }) {
   const [firstTime, setFirstTime] = useState(false);
   const [note, setNote] = useState<{ text: string; bad?: boolean }>();
@@ -15,7 +19,7 @@ export default function SignIn({ recovering, done }: { recovering: boolean; done
 
   async function submit(form: HTMLFormElement, forgot: boolean) {
     const data = new FormData(form);
-    const email = String(data.get("email") ?? "").trim(), password = String(data.get("password") ?? "");
+    const id = String(data.get("id") ?? "").trim(), email = toEmail(id), password = String(data.get("password") ?? "");
     const here = window.location.origin;
     setBusy(true);
     setNote(undefined);
@@ -25,7 +29,7 @@ export default function SignIn({ recovering, done }: { recovering: boolean; done
         if (error) throw error;
         done();
       } else if (forgot) {
-        if (!email) throw new Error("Enter your email first, then press Forgot password.");
+        if (!id.includes("@")) throw new Error("An ID has no email to send a link to. The owner can set a new password in Supabase, under Authentication > Users.");
         const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: here });
         if (error) throw error;
         setNote({ text: "Check your email for a link to set a new password." });
@@ -53,7 +57,9 @@ export default function SignIn({ recovering, done }: { recovering: boolean; done
         <Brand />
         <h1>{title}</h1>
         {firstTime && !recovering && <p className="hint">This is the first visit. The account you create now will own this platform.</p>}
-        {!recovering && <label>Email<input name="email" type="email" autoComplete="email" required /></label>}
+        {!recovering && (firstTime
+          ? <label>Email<input name="id" type="email" autoComplete="email" required /></label>
+          : <label>ID<input name="id" autoComplete="username" autoCapitalize="none" spellCheck={false} required /></label>)}
         <label>Password
           <input name="password" type="password" minLength={8} required autoComplete={recovering || firstTime ? "new-password" : "current-password"} />
         </label>
