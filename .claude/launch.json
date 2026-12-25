@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "letters", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3005, "autoPort": false }
+    { "name": "letters", "runtimeExecutable": "npx", "runtimeArgs": ["next", "dev", "-p", "8233"], "port": 8233, "autoPort": false }
   ]
 }

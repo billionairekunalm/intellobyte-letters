@@ -1,16 +1,19 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { download, getKit, message, saveLetters, supabase } from "../lib/client.ts";
-import { addMonths, createPdf, fileName, layout, position, problems, today, type Fonts, type Letter } from "../lib/letter.ts";
+import { addMonths, createPdf, fileName, layout, position, problems, stipendLine, today, withStipend, type Fonts, type Letter } from "../lib/letter.ts";
 import type { Role } from "../lib/roles.ts";
 import Preview from "./preview";
 import RolePicker from "./role-picker";
+
+const STIPENDS = { none: "Not mentioned", monthly: "Fixed per month", performance: "Performance based" };
 
 type Note = { text: string; bad?: boolean; next?: boolean };
 
 export default function Generator({ roles, refresh }: { roles: Role[]; refresh: () => Promise<void> }) {
   const [role, setRole] = useState<Role>({ department: "", sub: "", title: "", description: "" });
   const [f, setF] = useState(() => ({ student_name: "", email: "", issue_date: today(), start_date: today(), end_date: addMonths(today(), 3) }));
+  const [stipend, setStipend] = useState({ kind: "none" as keyof typeof STIPENDS, amount: "" });
   const [fonts, setFonts] = useState<Fonts>();
   const [note, setNote] = useState<Note>();
   const [tried, setTried] = useState(false);
@@ -25,8 +28,10 @@ export default function Generator({ roles, refresh }: { roles: Role[]; refresh: 
     setF({ ...f, [k]: e.target.value });
     setNote(undefined);
   };
-  const letter: Letter = { ...f, department: role.department, role_title: role.title, description: role.description };
+  const line = stipend.kind !== "monthly" ? stipendLine(stipend.kind) : /\d/.test(stipend.amount) ? stipendLine(stipend.amount) : undefined;
+  const letter: Letter = { ...f, department: role.department, role_title: role.title, description: withStipend(role.description, line) };
   const missing = problems(letter);
+  if (line === undefined) missing.push("Enter the monthly stipend as a number, like 5000");
 
   const view = useMemo(() => {
     if (!fonts) return { lines: [], error: "" };
@@ -37,7 +42,7 @@ export default function Generator({ roles, refresh }: { roles: Role[]; refresh: 
         ...letter,
         student_name: f.student_name.trim() || "Student Name",
         role_title: role.title || "Your Chosen Role",
-        description: role.description || "The role description appears here once you choose a role.",
+        description: withStipend(role.description || "The role description appears here once you choose a role.", line),
         issue_date: f.issue_date || today(),
         start_date: datesOk ? f.start_date : today(),
         end_date: datesOk ? f.end_date : addMonths(today(), 3),
@@ -46,7 +51,7 @@ export default function Generator({ roles, refresh }: { roles: Role[]; refresh: 
     } catch (e) {
       return { lines: [], error: message(e) };
     }
-  }, [fonts, f, role]);
+  }, [fonts, f, role, line]);
 
   async function generate() {
     setTried(true);
@@ -117,6 +122,21 @@ export default function Generator({ roles, refresh }: { roles: Role[]; refresh: 
             })}
           </div>
           <label className="half">Letter date<input type="date" value={f.issue_date} onChange={set("issue_date")} /></label>
+        </fieldset>
+        <fieldset>
+          <legend>Stipend</legend>
+          <div className="chips" role="group" aria-label="Stipend in the letter">
+            {(Object.keys(STIPENDS) as (keyof typeof STIPENDS)[]).map((kind) => (
+              <button type="button" key={kind} aria-pressed={stipend.kind === kind} onClick={() => { setStipend({ ...stipend, kind }); setNote(undefined); }}>
+                {STIPENDS[kind]}
+              </button>
+            ))}
+          </div>
+          {stipend.kind === "monthly" && (
+            <label className="half">Amount per month (₹)
+              <input inputMode="numeric" value={stipend.amount} maxLength={12} placeholder="5000" autoComplete="off" onChange={(e) => { setStipend({ ...stipend, amount: e.target.value }); setNote(undefined); }} />
+            </label>
+          )}
         </fieldset>
         {tried && missing.length > 0 && <ul className="notice bad" role="alert">{missing.map((m) => <li key={m}>{m}</li>)}</ul>}
         {view.error && <p className="notice bad" role="alert">{view.error}</p>}

@@ -53,6 +53,24 @@ export const slashDate = (d: string) => d.split("-").reverse().join("/");
 /** Local calendar date, not UTC (which is still "yesterday" until 5:30 am in India). */
 export const today = () => new Date().toLocaleDateString("en-CA");
 
+/* ---------- stipend ---------- */
+
+/** The letter's stipend sentence for "5000", "Rs. 5,000 per month", "performance based" or "" (not mentioned). Undefined if unreadable. */
+export function stipendLine(value: string): string | undefined {
+  const s = value.trim().toLowerCase();
+  if (["", "-", "none", "not mentioned"].includes(s)) return "";
+  if (/^performance([ -]?based)?( stipend)?$/.test(s))
+    return "You will be eligible for a performance-based stipend during your internship, depending on the quality of your work.";
+  const hit = s.match(/^(?:₹|rs\.?|inr)?\s*(\d{1,7}|\d{1,3}(?:,\d{2,3})+)(?:\.0+)?\s*(?:\/-)?\s*(?:(?:per|a|\/)\s*month|monthly)?$/);
+  const amount = Number(hit?.[1].replaceAll(",", ""));
+  return amount ? `You will receive a stipend of ₹${amount.toLocaleString("en-IN")} per month during your internship.` : undefined;
+}
+
+/** Adds the sentence as the description's last paragraph, so it is saved and reprinted with the letter. */
+export const withStipend = (description: string, line = "") =>
+  // A missing or too short description stays as it is, so problems() still reports it.
+  line && description.trim().length >= 20 ? `${description.trim()}\n${line}` : description;
+
 /* ---------- validation ---------- */
 
 const isDate = (s: string) => /^\d{4}-\d\d-\d\d$/.test(s);
@@ -63,6 +81,7 @@ export function problems(l: Letter): string[] {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(l.email.trim())) out.push("Enter a valid email address");
   if (!l.role_title.trim()) out.push("Choose a role");
   else if (l.description.trim().length < 20) out.push("Add a role description");
+  else if (l.description.length > 2000) out.push("Shorten the role description");
   if (!isDate(l.issue_date)) out.push("Choose the letter date");
   if (!isDate(l.start_date)) out.push("Choose the start date");
   if (!isDate(l.end_date)) out.push("Choose the end date");

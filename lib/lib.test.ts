@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import { ROLES, findRole, searchRoles, sameRole } from "./roles.ts";
-import { addMonths, createPdf, duration, embedFonts, fileName, layout, problems, type Letter } from "./letter.ts";
+import { addMonths, createPdf, duration, embedFonts, fileName, layout, problems, stipendLine, withStipend, type Letter } from "./letter.ts";
 import { parseCsv, parseDate, toRows } from "./bulk.ts";
 
 const assets = {
@@ -55,6 +55,10 @@ test("every role is complete, unique and fits the page at nearly full size", asy
     const size = layout(letter(r.title, { start_date: "2026-09-22", end_date: "2027-02-28" }), fonts)[2].size;
     smallest = Math.min(smallest, size);
     assert.ok(size >= 14, `${r.title} shrinks to ${size}`);
+    for (const s of ["9999999", "performance"]) {
+      const lines = layout(letter(r.title, { start_date: "2026-09-22", end_date: "2027-02-28", description: withStipend(r.description, stipendLine(s)) }), fonts);
+      assert.ok(lines[2].size >= 14, `${r.title} with stipend shrinks to ${lines[2].size}`);
+    }
   }
   console.log(`${ROLES.length} roles, ${new Set(ROLES.map((r) => r.department)).size} departments, smallest text ${smallest}pt`);
 });
@@ -67,6 +71,19 @@ test("awkward input", async () => {
   assert.equal(fileName(letter("HR Operations", { student_name: " Zoë / O'Neil. " })), "Zoë_O_Neil_Internship_Letter.pdf");
   assert.equal(problems(letter("HR Operations")).length, 0);
   assert.equal(problems(letter("HR Operations", { email: "x", end_date: "2026-10-15" })).length, 2);
+});
+
+test("stipend", () => {
+  for (const s of ["5000", "5,000", "₹5000", "Rs. 5,000/-", "5000.00", "INR 5000 per month", "5000/month"])
+    assert.equal(stipendLine(s), "You will receive a stipend of ₹5,000 per month during your internship.", s);
+  assert.match(stipendLine("1,50,000")!, /₹1,50,000 per/);
+  assert.match(stipendLine("Performance Based")!, /performance-based stipend/);
+  for (const s of ["", " ", "None", "Not mentioned", "-"]) assert.equal(stipendLine(s), "", s);
+  for (const s of ["0", "5000.50", "-500", "5k", "5000-8000", "5,0", "unpaid"]) assert.equal(stipendLine(s), undefined, s);
+  const sales = letter("Sales");
+  assert.equal(withStipend(sales.description, ""), sales.description);
+  assert.ok(withStipend(sales.description, stipendLine("5000")).endsWith("\nYou will receive a stipend of ₹5,000 per month during your internship."));
+  assert.ok(problems({ ...sales, description: withStipend("", stipendLine("5000")) }).includes("Add a role description"));
 });
 
 test("durations", () => {
@@ -94,8 +111,10 @@ test("bulk sheets", () => {
   assert.equal(parseDate("31/02/2026"), "");
   assert.equal(parseDate(new Date("2026-10-15T00:00:00Z")), "2026-10-15");
   const csv = 'Student Name,Email ID,Role,Start Date,End Date\r\n"Rao, Asha",asha@example.com,Sales,15/10/2026,2027-01-15\r\n\r\n';
-  assert.deepEqual(toRows(parseCsv(csv)), [{ name: "Rao, Asha", email: "asha@example.com", role: "Sales", start: "2026-10-15", end: "2027-01-15" }]);
+  assert.deepEqual(toRows(parseCsv(csv)), [{ name: "Rao, Asha", email: "asha@example.com", role: "Sales", stipend: "", start: "2026-10-15", end: "2027-01-15" }]);
   assert.equal(toRows([["Name", "Email", "From"], ["A", "a@b.co", "soon"]])[0].start, "soon");
   assert.ok(problems(letter("Sales", { start_date: "soon" })).includes("Choose the start date"));
+  const paid = toRows([["Name", "Email", "Stipend", "End Date"], ["A", "a@b.co", 5000, "15/01/2027"]])[0];
+  assert.deepEqual([paid.stipend, paid.end], ["5000", "2027-01-15"]);
   assert.throws(() => toRows([["a", "b"]]), /column names/);
 });

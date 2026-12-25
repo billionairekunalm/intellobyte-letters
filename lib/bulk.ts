@@ -1,4 +1,4 @@
-export type Row = { name: string; email: string; role: string; start: string; end: string };
+export type Row = { name: string; email: string; role: string; stipend: string; start: string; end: string };
 
 /** Comma or tab separated, with quoted cells. */
 export function parseCsv(text: string): string[][] {
@@ -39,6 +39,7 @@ export function parseDate(value: unknown): string {
 
 const COLUMNS: Record<keyof Row, RegExp> = {
   email: /mail/i,
+  stipend: /stipend/i, // before "end", which "stipend" also contains
   role: /role|position|domain|designation|profile/i,
   start: /start|from|join/i,
   end: /end|\bto\b|till|until/i,
@@ -60,6 +61,6 @@ export function toRows(cells: unknown[][]): Row[] {
     const text = (k: keyof Row) => (at[k] < 0 ? "" : String(r[at[k]] ?? "").trim());
     // An unreadable date is kept as typed so it is flagged, never silently replaced by the default.
     const date = (k: keyof Row) => (at[k] < 0 ? "" : parseDate(r[at[k]]) || text(k));
-    return { name: text("name"), email: text("email"), role: text("role"), start: date("start"), end: date("end") };
+    return { name: text("name"), email: text("email"), role: text("role"), stipend: text("stipend"), start: date("start"), end: date("end") };
   });
 }
